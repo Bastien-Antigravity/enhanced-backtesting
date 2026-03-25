@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Scalping Equity",
+    "trading_style": "scalping",
+    "asset_type": "equity",
+    "description": "Regime detection parameters for equity scalping",
+    "parameters": {
+        "vol_lookback": 30,
+        "stationarity_lookback": 25,
+        "vol_zscore_high": 1.4,
+        "vol_zscore_low": -1.1,
+        "trend_threshold_strong": 28,
+        "trend_threshold_weak": 15,
+        "bb_overbought": 0.82,
+        "bb_oversold": 0.18,
+        "price_deviation_high": 0.025,
+        "price_deviation_low": 0.012,
+        "volume_lookback": 20
+    }
+}

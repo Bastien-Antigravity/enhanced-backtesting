@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Position Trading Forex",
+    "trading_style": "position_trading",
+    "asset_type": "forex",
+    "description": "Regime detection parameters for forex position trading (lowest volatility)",
+    "parameters": {
+        "vol_lookback": 252,
+        "stationarity_lookback": 220,
+        "vol_zscore_high": 0.5,
+        "vol_zscore_low": -0.5,
+        "trend_threshold_strong": 14,
+        "trend_threshold_weak": 4,
+        "bb_overbought": 0.62,
+        "bb_oversold": 0.38,
+        "price_deviation_high": 0.10,
+        "price_deviation_low": 0.04,
+        "volume_lookback": 100
+    }
+}

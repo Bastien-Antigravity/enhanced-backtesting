@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Swing Trading Crypto",
+    "trading_style": "swing_trading",
+    "asset_type": "crypto",
+    "description": "Regime detection parameters for crypto swing trading (higher volatility)",
+    "parameters": {
+        "vol_lookback": 100,
+        "stationarity_lookback": 80,
+        "vol_zscore_high": 1.0,
+        "vol_zscore_low": -1.0,
+        "trend_threshold_strong": 20,
+        "trend_threshold_weak": 10,
+        "bb_overbought": 0.75,
+        "bb_oversold": 0.25,
+        "price_deviation_high": 0.10,
+        "price_deviation_low": 0.04,
+        "volume_lookback": 40
+    }
+}

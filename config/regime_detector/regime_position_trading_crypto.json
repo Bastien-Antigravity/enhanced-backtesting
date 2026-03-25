@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Position Trading Crypto",
+    "trading_style": "position_trading",
+    "asset_type": "crypto",
+    "description": "Regime detection parameters for crypto position trading (highest volatility)",
+    "parameters": {
+        "vol_lookback": 200,
+        "stationarity_lookback": 180,
+        "vol_zscore_high": 0.8,
+        "vol_zscore_low": -0.8,
+        "trend_threshold_strong": 16,
+        "trend_threshold_weak": 6,
+        "bb_overbought": 0.68,
+        "bb_oversold": 0.32,
+        "price_deviation_high": 0.15,
+        "price_deviation_low": 0.06,
+        "volume_lookback": 80
+    }
+}

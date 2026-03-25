@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Swing Trading Forex",
+    "trading_style": "swing_trading",
+    "asset_type": "forex",
+    "description": "Regime detection parameters for forex swing trading (lower volatility)",
+    "parameters": {
+        "vol_lookback": 120,
+        "stationarity_lookback": 100,
+        "vol_zscore_high": 0.7,
+        "vol_zscore_low": -0.7,
+        "trend_threshold_strong": 18,
+        "trend_threshold_weak": 8,
+        "bb_overbought": 0.72,
+        "bb_oversold": 0.28,
+        "price_deviation_high": 0.07,
+        "price_deviation_low": 0.025,
+        "volume_lookback": 50
+    }
+}

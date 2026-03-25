@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Swing Trading Equity",
+    "trading_style": "swing_trading",
+    "asset_type": "equity",
+    "description": "Regime detection parameters for equity swing trading (moderate volatility)",
+    "parameters": {
+        "vol_lookback": 110,
+        "stationarity_lookback": 90,
+        "vol_zscore_high": 0.8,
+        "vol_zscore_low": -0.8,
+        "trend_threshold_strong": 19,
+        "trend_threshold_weak": 9,
+        "bb_overbought": 0.73,
+        "bb_oversold": 0.27,
+        "price_deviation_high": 0.08,
+        "price_deviation_low": 0.03,
+        "volume_lookback": 45
+    }
+}

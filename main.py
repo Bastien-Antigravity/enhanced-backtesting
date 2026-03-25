@@ -1,0 +1,60 @@
+#!/usr/bin/env python
+# coding:utf-8
+
+
+from src.toReplace import get_config_logger
+
+from src.data_loaders.yahoo_stock_loader import YahooStockLoader
+from src.calculators.TA_Lib_calculator import TALibCalculator
+from src.backtest_storage import BacktestStorage
+from src.backtest_engine import BacktestEngine
+from src.visualizers.html_visualizer import ResultsVisualizer
+from src.strategies.ema_cross import EmaCross
+
+config = None
+logger = None
+#================================================================
+if __name__ == "__main__":
+    from argparse import ArgumentParser as argparseArgumentParser
+
+    parser = argparseArgumentParser()
+    parser.add_argument("--name", default="ArcticDBStorage")
+    parser.add_argument("--host", default="localhost")
+    parser.add_argument("--port", default="8000")
+    parser.add_argument("--conf", default="config.json")
+    parser.add_argument("--log_level", default="INFO")
+    args = parser.parse_args()
+    
+    # relative import
+    from sys import path;path.extend("..")
+    from src.toReplace import get_config_logger
+
+    config, logger = get_config_logger(config="not used")
+
+    # Initialize components
+
+    arctic_connection_string = "lmdb://{0}".format(config.parser["BACKTEST"]["ENGINE_STORAGE_URI"])
+    store_engine = BacktestStorage(config=config, logger=logger, arctic_connection_string=arctic_connection_string)
+    loader = YahooStockLoader(config=config, logger=logger, store_engine=store_engine)
+    ta_calculator = TALibCalculator(config=config, logger=logger)
+    engine = BacktestEngine(config=config, logger=logger, data_loader=loader)
+    visualizer = ResultsVisualizer(config=config, logger=logger)
+
+
+    ticker = "GOOG"
+
+    # load dataframe
+    df = loader.get_data(ticker=ticker, timeframe="1d", data_type="OHLCV")
+
+    # calculate TaLib indicators
+    df = ta_calculator.calculate_indicators(df=df, ticker=ticker)
+
+    # Run backtest
+    stats, bt = engine.run_backtest(ticker=ticker, strategy_class=EmaCross, df=df)
+
+    # Save results if results are good enough
+    from uuid import uuid4
+    store_engine.store_backtest(backtest_id=uuid4(), result=stats, asset_type="equity")
+
+    # Visualize results
+    html_report = visualizer.create_report(ticker=ticker, backtest=bt, stats=stats, trades=stats._trades)

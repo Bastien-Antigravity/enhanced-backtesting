@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Day Trading Default",
+    "trading_style": "day_trading",
+    "asset_type": "default",
+    "description": "Default regime detection parameters for day trading",
+    "parameters": {
+        "vol_lookback": 55,
+        "stationarity_lookback": 45,
+        "vol_zscore_high": 1.0,
+        "vol_zscore_low": -1.0,
+        "trend_threshold_strong": 20,
+        "trend_threshold_weak": 10,
+        "bb_overbought": 0.80,
+        "bb_oversold": 0.20,
+        "price_deviation_high": 0.05,
+        "price_deviation_low": 0.02,
+        "volume_lookback": 25
+    }
+}

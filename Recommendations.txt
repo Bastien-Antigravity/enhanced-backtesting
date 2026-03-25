@@ -1,0 +1,38 @@
+Recommendations:
+Fix EMA sorting - Extract periods and sort numerically
+Add volume-based trend confirmation - Use OBV or MFI
+Implement regime persistence - Minimum period in a regime
+Use rate-of-change in addition to ADX for trend strength
+Add regime transition filters - Prevent excessive flipping
+Consider price/volume confluence - Trends need both
+
+
+
+def calculate_trend_pillar_score(self, df: pd.DataFrame) -> Dict:
+    """Calculate trend confidence from multiple independent methods"""
+    return {
+        'price_action': self._price_based_trend(df),        # EMAs, MAs
+        'momentum': self._momentum_based_trend(df),         # RSI, MACD
+        'volume': self._volume_confirmed_trend(df),         # OBV, VWAP
+        'market_structure': self._structure_based_trend(df) # Higher highs/lows
+
+
+
+
+
+Regime Detector
+        ↓
+"Market is in HIGH VOLATILITY + BULL TREND"
+        ↓
+    ↗           ↖
+Momentum       Trend
+Strategy       Following  
+               Strategy
+   
+
+
+✅ Trend direction & strength
+✅ Volatility regime
+✅ Market state (ranging/trending)
+✅ Confidence scores
+✅ Multi-timeframe alignment

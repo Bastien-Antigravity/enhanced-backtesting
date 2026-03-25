@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Position Trading Default",
+    "trading_style": "position_trading",
+    "asset_type": "default",
+    "description": "Default regime detection parameters for position trading",
+    "parameters": {
+        "vol_lookback": 252,
+        "stationarity_lookback": 200,
+        "vol_zscore_high": 0.6,
+        "vol_zscore_low": -0.6,
+        "trend_threshold_strong": 15,
+        "trend_threshold_weak": 5,
+        "bb_overbought": 0.65,
+        "bb_oversold": 0.35,
+        "price_deviation_high": 0.12,
+        "price_deviation_low": 0.05,
+        "volume_lookback": 100
+    }
+}

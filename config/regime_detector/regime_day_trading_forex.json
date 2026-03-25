@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Day Trading Forex",
+    "trading_style": "day_trading",
+    "asset_type": "forex",
+    "description": "Regime detection parameters for forex day trading",
+    "parameters": {
+        "vol_lookback": 50,
+        "stationarity_lookback": 40,
+        "vol_zscore_high": 1.0,
+        "vol_zscore_low": -1.0,
+        "trend_threshold_strong": 20,
+        "trend_threshold_weak": 10,
+        "bb_overbought": 0.75,
+        "bb_oversold": 0.25,
+        "price_deviation_high": 0.04,
+        "price_deviation_low": 0.015,
+        "volume_lookback": 25
+    }
+}

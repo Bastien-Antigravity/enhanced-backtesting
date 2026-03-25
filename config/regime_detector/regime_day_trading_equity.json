@@ -1,0 +1,19 @@
+{
+    "name": "Regime Detection - Day Trading Equity",
+    "trading_style": "day_trading",
+    "asset_type": "equity",
+    "description": "Regime detection parameters for equity day trading",
+    "parameters": {
+        "vol_lookback": 60,
+        "stationarity_lookback": 45,
+        "vol_zscore_high": 1.1,
+        "vol_zscore_low": -0.9,
+        "trend_threshold_strong": 22,
+        "trend_threshold_weak": 12,
+        "bb_overbought": 0.78,
+        "bb_oversold": 0.22,
+        "price_deviation_high": 0.045,
+        "price_deviation_low": 0.018,
+        "volume_lookback": 30
+    }
+}
