@@ -2,6 +2,14 @@
 .gitignore
 .venv
 venv
+ENV
+env
 __pycache__
 *.pyc
 .DS_Store
+.vscode
+.idea
+Dockerfile
+.dockerignore
+README.md
+requirements.txt
