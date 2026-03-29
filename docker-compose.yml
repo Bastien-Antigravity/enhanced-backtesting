@@ -1,0 +1,10 @@
+services:
+  enhanced-backtesting:
+    build: .
+    image: enhanced-backtesting:latest
+    container_name: enhanced-backtesting
+    restart: unless-stopped
+networks:
+  default:
+    name: teleremote_network
+    external: true

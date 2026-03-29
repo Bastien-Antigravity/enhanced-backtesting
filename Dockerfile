@@ -1,14 +1,18 @@
-# === BUILD ===
-FROM python:3.12-slim AS builder
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir --user -r requirements.txt
+FROM python:3.11-slim-bullseye
 
-# === RUNTIME ===
-FROM python:3.12-slim
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
-COPY --from=builder /root/.local /root/.local
+WORKDIR /enhanced-backtesting
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy source code
 COPY . .
-ENV PATH=/root/.local/bin:$PATH
+
+# Set entrypoint
 ENTRYPOINT ["python", "main.py"]
