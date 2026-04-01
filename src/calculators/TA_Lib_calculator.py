@@ -94,14 +94,18 @@ class TALibCalculator:
     def _load_parameters(self) -> Dict:
         """Load parameters from JSON config files and merge with database parameters"""
         try:
-            # First load from database
+            # Start with internal defaults
+            merged_params = self._get_default_parameters()
+            
+            # Load from database
             db_params = self._load_parameters_from_db()
             
-            # Then load and merge JSON config files (and save them to database)
+            # Load and merge JSON config files (and save them to database)
             json_params = self._load_parameters_from_json()
             
-            # Merge parameters (JSON configs override database defaults)
-            merged_params = self._merge_parameters(db_params, json_params)
+            # Merge parameters (JSON/DB configs override defaults)
+            merged_params = self._merge_parameters(merged_params, db_params)
+            merged_params = self._merge_parameters(merged_params, json_params)
             
             self.logger.info("{0} : successfully loaded parameters from database and JSON configs".format(self.Name))
             return merged_params

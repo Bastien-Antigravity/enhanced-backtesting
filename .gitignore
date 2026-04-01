@@ -58,6 +58,7 @@ wheels/
 .pytest_cache/
 .coverage
 htmlcov/
+*.pkl
 
 # Go
 bin/

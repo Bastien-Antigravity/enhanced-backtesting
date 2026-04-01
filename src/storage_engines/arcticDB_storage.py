@@ -26,14 +26,13 @@ class ArcticDBStorage:
             from arcticdb import Arctic
             self.arctic = Arctic(uri=connection_string)
             self.logger.info("{0} : connected to ArcticDB at '{1}'".format(self.Name, connection_string))
-        except ImportError:
-            self.logger.critical("{0} : ArcticDB package not installed...".format(self.Name))
-            self.logger.critical("{0} : critical error, exiting...".format(self.Name))
-            exit(1)
-        except Exception as e:
-            self.logger.critical("{0} : ArcticDB connection failed -> {1}".format(self.Name, str(e)))
-            self.logger.critical("{0} : critical error, exiting...".format(self.Name))
-            exit(1)
+        except (ImportError, Exception) as e:
+            self.arctic = None
+            msg = "ArcticDB package not installed or connection failed"
+            if isinstance(e, ImportError):
+                self.logger.warning("{0} : {1}. Using fallback storage if available.".format(self.Name, msg))
+            else:
+                self.logger.error("{0} : {1} -> {2}".format(self.Name, msg, str(e)))
 
     #-----------------------------------------------------------------------------------------------
     # Core public methods in calling sequence
@@ -215,9 +214,9 @@ class ArcticDBStorage:
                            asset_type: str, data_type: str, 
                            strategy_id: Optional[str] = None) -> str:
         """Build ticker name for storage within library"""
-        parts = [ticker, timeframe, asset_type, data_type]
+        parts = [ticker.upper(), timeframe.lower(), asset_type.lower(), data_type.lower()]
         if strategy_id:
-            parts.append(strategy_id)
+            parts.append(str(strategy_id))
         return "_".join(parts)
 
 #================================================================

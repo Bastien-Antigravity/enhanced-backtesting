@@ -34,14 +34,22 @@ class BacktestStorage(ArcticDBStorage, PostgresStorage, PickleStorage):
         if name is not None: 
             self.Name = name
         
-        # Initialize both parent classes
+        # Always initialize ArcticDBStorage to ensure self.arctic attribute exists
+        # In current design, arctic_connection_string is used for both ArcticDB (as URI)
+        # and PickleStorage (as fs_path).
+        ArcticDBStorage.__init__(self, config=config, logger=logger, connection_string=arctic_connection_string or "", name=name)
+        
+        # On Darwin (macOS), PickleStorage is the preferred backend for file-based data
+        # because ArcticDB (LMDB) can be unstable or have package issues.
         from os import name as osName
-        if arctic_connection_string == None:
-            if osName != "darwin":
-                raise Exception("arcticdb doesn't works on darwin plateforms...")
-            ArcticDBStorage.__init__(self, config=config, logger=logger, connection_string=arctic_connection_string, name=name)
-        else:
-            PickleStorage.__init__(self, config=config, logger=logger, fs_path=arctic_connection_string, name=name)
+        import sys
+        
+        self.use_pickle = (sys.platform == "darwin" or self.arctic is None)
+        
+        if self.use_pickle:
+            self.logger.info("{0} : using PickleStorage as file-backend".format(self.Name))
+            fs_path = arctic_connection_string if arctic_connection_string else "./backtest_store"
+            PickleStorage.__init__(self, config=config, logger=logger, fs_path=fs_path, name=name)
 
         PostgresStorage.__init__(self, config=config, logger=logger, name=name)
         
@@ -158,6 +166,45 @@ class BacktestStorage(ArcticDBStorage, PostgresStorage, PickleStorage):
             exit(1)
         
         return success
+
+    #-----------------------------------------------------------------------------------------------
+    # Overriding storage methods to handle backend routing (ArcticDB vs Pickle)
+    def store_dataframe(self, ticker: str, df_data: pd.DataFrame, timeframe: str, 
+                        data_type: str, asset_type: str, metadata: Dict[str, Any], 
+                        strategy_id: Optional[str] = None) -> bool:
+        """Route storage to preferred backend"""
+        if self.use_pickle:
+            return PickleStorage.store_dataframe(self, df_data=df_data, ticker=ticker, timeframe=timeframe, 
+                                               data_type=data_type, asset_type=asset_type, metadata=metadata,
+                                               strategy_id=strategy_id)
+        else:
+            return ArcticDBStorage.store_dataframe(self, df_data=df_data, ticker=ticker, timeframe=timeframe, 
+                                                 data_type=data_type, asset_type=asset_type, metadata=metadata,
+                                                 strategy_id=strategy_id)
+
+    def get_dataframe(self, ticker: str, timeframe: str, data_type: str,
+                      asset_type: str, strategy_id: Optional[str] = None) -> Optional[pd.DataFrame]:
+        """Route retrieval to preferred backend"""
+        if self.use_pickle:
+            return PickleStorage.get_dataframe(self, ticker=ticker, timeframe=timeframe, 
+                                             data_type=data_type, asset_type=asset_type, 
+                                             strategy_id=strategy_id)
+        else:
+            return ArcticDBStorage.get_dataframe(self, ticker=ticker, timeframe=timeframe, 
+                                               data_type=data_type, asset_type=asset_type, 
+                                               strategy_id=strategy_id)
+
+    def delete_dataframe(self, ticker: str, timeframe: str, data_type: str,
+                         asset_type: str, strategy_id: Optional[str] = None) -> bool:
+        """Route deletion to preferred backend"""
+        if self.use_pickle:
+            return PickleStorage.delete_dataframe(self, ticker=ticker, timeframe=timeframe, 
+                                                data_type=data_type, asset_type=asset_type, 
+                                                strategy_id=strategy_id)
+        else:
+            return ArcticDBStorage.delete_dataframe(self, ticker=ticker, timeframe=timeframe, 
+                                                  data_type=data_type, asset_type=asset_type, 
+                                                  strategy_id=strategy_id)
 
     #-----------------------------------------------------------------------------------------------
     def store_backtest(self, backtest_id: str, result: Any, asset_type: str, keep_dataframe: bool = True) -> bool:

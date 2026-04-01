@@ -8,6 +8,26 @@ import pandas as pd
 from yfinance import Ticker as yfTicker
 
 
+def postgres_table_exists(sql_conn: object, table_name: str, schema: str = "public") -> bool:
+    """
+    Check if a PostgreSQL table exists in a given schema.
+    Replaces the missing '/common/Helpers' dependency.
+    """
+    try:
+        check_query = """
+            SELECT EXISTS (
+                SELECT FROM information_schema.tables 
+                WHERE table_schema = %s 
+                AND table_name = %s
+            );
+        """
+        with sql_conn.cursor() as cur:
+            cur.execute(check_query, (schema, table_name))
+            return cur.fetchone()[0]
+    except Exception:
+        return False
+
+
 def _get_yf_ticker_info(ticker: str, logger: object, sql_conn: object, instance_name: str) -> Optional[Any]:
     logger.info("{0} : requesting ticker information from yahoo finance, for ticker : '{1}'".format(instance_name, ticker))
     try:
@@ -31,9 +51,7 @@ def _get_yf_ticker_info(ticker: str, logger: object, sql_conn: object, instance_
             logger.info("{0} : yahoo finance ticker informations have been save in database (table='ticker_infos'), for ticker : '{1}'".format(instance_name, ticker))
         except Exception as e:
             sql_conn.rollback()
-            # relative import
-            from sys import path;path.extend("..")
-            from common.Helpers.datas_helpers import postgres_table_exists
+            # use local implementation of table exists
             if not postgres_table_exists(sql_conn=sql_conn, table_name="ticker_infos"):
                 logger.info("{0} : table='ticker_infos' doesn't exists in database trying create table and insert ticker informations, for ticker : '{1}'".format(instance_name, ticker))
                 try:

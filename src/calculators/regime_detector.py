@@ -48,7 +48,8 @@ class RegimeDetector:
                 'bb_oversold': 0.15,
                 'price_deviation_high': 0.03,
                 'price_deviation_low': 0.01,
-                'volume_lookback': 10
+                'volume_lookback': 10,
+                'regime_persistence': 3
             },
             'forex': {
                 'vol_lookback': 25,
@@ -102,7 +103,8 @@ class RegimeDetector:
                 'bb_oversold': 0.20,
                 'price_deviation_high': 0.05,
                 'price_deviation_low': 0.02,
-                'volume_lookback': 30
+                'volume_lookback': 30,
+                'regime_persistence': 5
             },
             'forex': {
                 'vol_lookback': 50,
@@ -156,7 +158,8 @@ class RegimeDetector:
                 'bb_oversold': 0.30,
                 'price_deviation_high': 0.08,
                 'price_deviation_low': 0.03,
-                'volume_lookback': 50
+                'volume_lookback': 50,
+                'regime_persistence': 8
             }
         },
         'position_trading': {
@@ -171,7 +174,8 @@ class RegimeDetector:
                 'bb_oversold': 0.35,
                 'price_deviation_high': 0.12,
                 'price_deviation_low': 0.05,
-                'volume_lookback': 100
+                'volume_lookback': 100,
+                'regime_persistence': 10
             }
         }
     }
@@ -545,6 +549,9 @@ class RegimeDetector:
                 exit(1)
             self.logger.info("{0} : trend regimes calculation done successfully !".format(self.Name))                
             
+            # 3.5 Trend Pillar Scoring (NEW)
+            df = self.calculate_trend_pillar_score(df)
+
             # 4. Multi-timeframe confirmation
             self.logger.info("{0} : starting multi-timeframe analysis...".format(self.Name))
             df['multi_timeframe_confidence'] = self._multi_timeframe_trend_confidence(df, timeframe)
@@ -557,6 +564,25 @@ class RegimeDetector:
                 self.logger.critical("{0} : error while trying to calculate composite market state...".format(self.Name))
                 self.logger.critical("{0} : critical error, exiting...".format(self.Name))
                 exit(1)
+            
+            # Apply Regime Persistence Filter (NEW)
+            persistence = self.current_params.get('regime_persistence', 3)
+            if persistence > 1:
+                self.logger.info("{0} : applying regime persistence filter (window={1})".format(self.Name, persistence))
+                # Note: .apply on categorical/strings in rolling is tricky in newer pandas.
+                # Use a safer approach for categorical persistence by iterating through the values.
+                regimes = df['composite_regime'].values
+                stable_regimes = regimes.copy()
+                for i in range(persistence, len(regimes)):
+                    window = regimes[i-persistence+1:i+1]
+                    # Find mode (most frequent regime in window)
+                    counts = {}
+                    for r in window:
+                        counts[r] = counts.get(r, 0) + 1
+                    mode_regime = max(counts, key=counts.get)
+                    stable_regimes[i] = mode_regime
+                df['composite_regime'] = stable_regimes
+
             self.logger.info("{0} : composite market state calculation done successfully !".format(self.Name))
             
             # Calculate regime confidence scores
@@ -769,33 +795,136 @@ class RegimeDetector:
             return 'neutral', 0.0
 
     #-----------------------------------------------------------------------------------------------
+    def calculate_trend_pillar_score(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Calculate trend confidence from multiple independent methods as recommended"""
+        try:
+            self.logger.info("{0} : calculating trend pillar scores...".format(self.Name))
+            
+            # 1. Price Action Pillar (EMA Alignment)
+            df['pillar_price_action'] = self._price_based_trend(df)
+            
+            # 2. Momentum Pillar (RSI / MACD)
+            df['pillar_momentum'] = self._momentum_based_trend(df)
+            
+            # 3. Volume Pillar (OBV / MFI / Confirmation) 
+            df['pillar_volume'] = self._volume_confirmed_trend(df)
+            
+            # 4. Market Structure Pillar (Higher Highs/Lows)
+            df['pillar_market_structure'] = self._structure_based_trend(df)
+            
+            # Calculate aggregate trend confidence (0.0 to 1.0)
+            pillars = ['pillar_price_action', 'pillar_momentum', 'pillar_volume', 'pillar_market_structure']
+            df['trend_pillar_score'] = df[pillars].mean(axis=1)
+            
+            return df
+        except Exception as e:
+            self.logger.error("{0} : error in trend pillar score calculation: {1}".format(self.Name, str(e)))
+            df['trend_pillar_score'] = 0.5
+            return df
+
+    #-----------------------------------------------------------------------------------------------
+    def _price_based_trend(self, df: pd.DataFrame) -> pd.Series:
+        """Calculate trend confidence from EMA alignment and price relative to MAs"""
+        try:
+            sorted_ema_cols = [col for col in df.columns if col.startswith('EMA_')]
+            if not sorted_ema_cols:
+                return pd.Series(0.5, index=df.index)
+                
+            # Re-use existing alignment strength logic but normalize to 0-1
+            # Current logic already calculates trend_direction and ema_alignment_strength
+            # We want: 1.0 (Strong Bullish), 0.5 (Neutral), 0.0 (Strong Bearish)
+            
+            alignment_score = pd.Series(0.5, index=df.index)
+            if 'trend_direction' in df.columns and 'ema_alignment_strength' in df.columns:
+                alignment_score = np.where(
+                    df['trend_direction'] == 'bullish',
+                    0.5 + (df['ema_alignment_strength'] * 0.5),
+                    np.where(
+                        df['trend_direction'] == 'bearish',
+                        0.5 - (df['ema_alignment_strength'] * 0.5),
+                        0.5
+                    )
+                )
+            
+            return pd.Series(alignment_score, index=df.index)
+        except Exception:
+            return pd.Series(0.5, index=df.index)
+
+    #-----------------------------------------------------------------------------------------------
+    def _momentum_based_trend(self, df: pd.DataFrame) -> pd.Series:
+        """Calculate trend confidence from RSI and MACD"""
+        try:
+            scores = pd.Series(0.5, index=df.index)
+            
+            # RSI Component (Normalized 0 to 1)
+            rsi_score = 0.5
+            if 'RSI' in df.columns:
+                rsi_score = df['RSI'] / 100.0
+            
+            # MACD Component
+            macd_score = 0.5
+            if all(col in df.columns for col in ['MACD', 'MACD_signal']):
+                # Normalized MACD crossover: 1.0 if MACD >> Signal, 0.0 if MACD << Signal
+                macd_diff = df['MACD'] - df['MACD_signal']
+                macd_diff_std = macd_diff.rolling(50).std()
+                macd_score = 0.5 + (macd_diff / (3 * macd_diff_std.replace(0, 1))) * 0.5
+                macd_score = np.clip(macd_score, 0, 1)
+            
+            # Combine RSI and MACD
+            return (rsi_score + macd_score) / 2
+        except Exception:
+            return pd.Series(0.5, index=df.index)
+
+    #-----------------------------------------------------------------------------------------------
+    def _structure_based_trend(self, df: pd.DataFrame, lookback: int = 20) -> pd.Series:
+        """Calculate trend confidence from Higher Highs / Lower Lows"""
+        try:
+            # Check for higher highs and higher lows in recent window
+            recent_highs = df['High'].rolling(lookback).max()
+            recent_lows = df['Low'].rolling(lookback).min()
+            
+            # Trend in the highs/lows themselves
+            high_trend = np.where(recent_highs > recent_highs.shift(lookback//2), 1, -1)
+            low_trend = np.where(recent_lows > recent_lows.shift(lookback//2), 1, -1)
+            
+            # Average direction: 1 (Bullish Structure), -1 (Bearish structure)
+            structure_dir = (high_trend + low_trend) / 2
+            
+            # Map -1..1 to 0..1
+            score = (structure_dir + 1) / 2
+            return pd.Series(score, index=df.index).fillna(0.5)
+        except Exception:
+            return pd.Series(0.5, index=df.index)
+
+    #-----------------------------------------------------------------------------------------------
     def _volume_confirmed_trend(self, df: pd.DataFrame) -> pd.Series:
-        """Check if price trend has volume confirmation"""
+        """Enhanced volume trend confirmation using OBV and MFI as recommended"""
         if 'Volume' not in df.columns:
-            return pd.Series(0.5, index=df.index)  # Default medium confidence if no volume
+            return pd.Series(0.5, index=df.index)
         
         lookback = self.current_params.get('volume_lookback', 20)
         
-        # Price trend (lookback-period ROC)
-        price_trend = df['Close'].pct_change(lookback)
-        
-        # Volume trend (lookback-period ROC of volume MA to smooth noise)
-        volume_ma = df['Volume'].rolling(lookback).mean()
-        volume_trend = volume_ma.pct_change(lookback)
-        
-        # Volume confirmation logic
-        volume_confidence = np.where(
-            (price_trend > 0.02) & (volume_trend > 0), 0.9,        # uptrend with volume increase
-            np.where(
-                (price_trend < -0.02) & (volume_trend > 0), 0.9,   # downtrend with volume increase
-                np.where(
-                    (abs(price_trend) < 0.01), 0.7,                # neutral price action
-                    0.3  # low confidence - price moving without volume
-                )
+        # 1. OBV Alignment
+        obv_score = 0.5
+        if 'OBV' in df.columns:
+            # Check if OBV is trending in same direction as price
+            price_roc = df['Close'].pct_change(lookback)
+            obv_roc = df['OBV'].pct_change(lookback)
+            # If both up or both down, confirmation is high (0.8), if diverging, low (0.2)
+            obv_score = np.where(
+                np.sign(price_roc) == np.sign(obv_roc),
+                0.8, 
+                np.where(abs(price_roc) < 0.005, 0.5, 0.2)
             )
-        )
-        
-        return pd.Series(volume_confidence, index=df.index)
+            
+        # 2. MFI Assessment
+        mfi_score = 0.5
+        if 'MFI' in df.columns:
+            mfi_score = df['MFI'] / 100.0
+            
+        # Combine OBV confidence and MFI state
+        confirmation = (pd.Series(obv_score, index=df.index) + mfi_score) / 2
+        return confirmation.fillna(0.5)
 
     #-----------------------------------------------------------------------------------------------
     def _multi_timeframe_trend_confidence(self, df: pd.DataFrame, timeframe: str) -> pd.Series:
@@ -878,14 +1007,18 @@ class RegimeDetector:
             trend_strong = self.current_params['trend_threshold_strong']
             trend_weak = self.current_params['trend_threshold_weak']
             
-            # Trend strength using ADX
+            # Trend strength using ADX combined with ROC as recommended
             if 'ADX' in df.columns:
+                # Use a combination of ADX (trend existence) and ROC (trend velocity)
+                roc_abs = df['Close'].pct_change(20).abs() * 100
+                trend_score = (df['ADX'] + roc_abs * 2) / 3 # Weighted average
+                
                 df['trend_strength'] = np.select(
-                    [df['ADX'] > trend_strong, df['ADX'] < trend_weak],
+                    [trend_score > trend_strong * 1.2, trend_score < trend_weak],
                     ['strong_trend', 'weak_trend'],
                     default='moderate_trend'
                 )
-                df['trend_strength_confidence'] = df['ADX'] / 50.0  # Normalize to 0-2 range
+                df['trend_strength_confidence'] = np.clip(trend_score / 60.0, 0, 1)
             else:
                 self.logger.critical("{0} : error in trend regime calculation : 'ADX' column not found".format(self.Name))
                 self.logger.critical("{0} : critical error, exiting...".format(self.Name))
@@ -977,6 +1110,11 @@ class RegimeDetector:
             confidence_columns = []
             weights = []
             
+            # Trend pillar score (NEW - very high weight)
+            if 'trend_pillar_score' in df.columns:
+                confidence_columns.append(df['trend_pillar_score'])
+                weights.append(2.0)
+
             # Volatility confidence
             if 'volatility_regime_confidence' in df.columns:
                 confidence_columns.append(df['volatility_regime_confidence'])

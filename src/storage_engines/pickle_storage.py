@@ -72,10 +72,10 @@ class PickleStorage:
             
         if "creation_date" not in metadata:
             self.logger.error("{0} : missing 'creation_date' in metadata for ticker: '{1}', type={2}, timeframe={3}, strategy={4}, asset_type={5}".format(
-                self.Name, ticker, data_type, timeframe, strategy_id, asset_type))
+                self.Name, ticker, data_type, timeframe, str(strategy_id), asset_type))
             return False
 
-        file_path = self._get_file_path(ticker, timeframe, data_type, asset_type, strategy_id)
+        file_path = self._get_file_path(ticker, timeframe, data_type, asset_type, str(strategy_id) if strategy_id else None)
         library_path = osPathDirname(file_path)
         
         log_context = "ticker='{0}', type={1}, timeframe={2}, strategy={3}, asset_type={4}".format(
@@ -287,7 +287,7 @@ class PickleStorage:
         """Build ticker name for storage within library"""
         parts = [ticker.upper(), timeframe.lower(), asset_type.lower(), data_type.lower()]
         if strategy_id:
-            parts.append(strategy_id)
+            parts.append(str(strategy_id))
         return "_".join(parts)
 
     #-----------------------------------------------------------------------------------------------
