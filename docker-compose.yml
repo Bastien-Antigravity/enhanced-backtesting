@@ -1,10 +1,17 @@
 services:
   enhanced-backtesting:
-    build: .
-    image: enhanced-backtesting:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ghcr.io/bastien-antigravity/enhanced-backtesting:${TAG:-latest}
     container_name: enhanced-backtesting
     restart: unless-stopped
+    ports:
+      - "127.0.0.2:${EH_PORT:-1032}:${EH_PORT:-1032}"
+    networks:
+      - teleremote_network
+    labels: [ com.centurylinklabs.watchtower.enable=true ]
+
 networks:
-  default:
-    name: teleremote_network
+  teleremote_network:
     external: true
