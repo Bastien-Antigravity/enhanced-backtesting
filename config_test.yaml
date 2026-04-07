@@ -1,0 +1,30 @@
+# distributed-config configuration for enhanced-backtesting
+# Profile: test (loads this file, connects to config-server but fails gracefully)
+# Environment variables can be used: ${VAR_NAME}
+
+common:
+    name: enhanced-backtesting
+    reset: false
+capabilities:
+    logger:
+        ip: 127.0.0.2
+        port: "9020"
+    config_server:
+        ip: 127.0.0.2
+        port: "3306"
+        refresh: "300"
+    database:
+        ip: 127.0.0.2
+        port: "5432"
+        db_name: maindb
+        user: ${DB_USER:-dbuser}
+        password: ${DB_PASSWORD:-dbuser}
+        ssl_cert: "false"
+    file_system:
+        temp_path: ./fs_temp
+        data_path: ./fs_data
+backtest:
+    engine_storage_uri: ./backtest_store
+    cash: "100000"
+    comission: "0.002"
+    exclusive_orders: "true"

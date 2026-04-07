@@ -2,7 +2,8 @@
 # coding:utf-8
 
 
-from src.toReplace import get_config_logger  # noqa: E402
+from src.config import DistributedConfig
+from src.logger import Logger
 
 from src.data_loaders.yahoo_stock_loader import YahooStockLoader
 from src.calculators.TA_Lib_calculator import TALibCalculator
@@ -25,7 +26,14 @@ if __name__ == "__main__":
     parser.add_argument("--log_level", default="INFO")
     args = parser.parse_args()
     
-    config, logger = get_config_logger(name="enhanced-backtesting")
+    # initialize config and logger
+    config = DistributedConfig(profile="test")
+
+    logger = Logger(
+        name="enhanced-backtesting",
+        profile="minimal",
+        config_profile="standalone"
+    )
 
     # Initialize components
 
