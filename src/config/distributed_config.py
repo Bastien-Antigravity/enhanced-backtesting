@@ -7,18 +7,20 @@ Wraps the Go-based DistributedConfig library to provide
 environment-aware configuration settings.
 """
 
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from src.interfaces.config import IConfig
+from microservice_toolbox.config.loader import load_config, AppConfig
 
 class DistributedConfig(IConfig):
     """
-    Config object backed by the Distributed Config Go library.
+    Config object backed by the microservice-toolbox.
     Implementation of the IConfig protocol.
     """
-    def __init__(self, profile: str = "test"):
+    def __init__(self, profile: str = "standalone"):
         self.profile = profile
+        self.app_config: Optional[AppConfig] = None
         
-        # Hardcoded defaults as fallbacks
+        # Hardcoded defaults as final fallbacks
         self.DB_SERVER   = "127.0.0.1"
         self.DB_MAIN     = "maindb"
         self.DB_NAME     = self.DB_MAIN
@@ -46,35 +48,52 @@ class DistributedConfig(IConfig):
             }
         }
         
-        # Override with DistributedConfig if available
+        # Initialize Toolbox Config
         try:
-            from distributed_config import DistributedConfig
-            with DistributedConfig(self.profile) as dc:
-                raw_config = dc.get_config()
-                if raw_config:
-                    self._populate_from_raw(raw_config)
+            self.app_config = load_config(self.profile)
+            self._sync_from_app_config()
+        except Exception as e:
+            # Fallback will be used if errors occur
+            print(f"Toolbox initialization error: {e}")
+
+    def _sync_from_app_config(self):
+        """Map the toolbox configuration structure to the expected Python attributes."""
+        if not self.app_config:
+            return
+
+        # 1. Resolve Database Capability
+        try:
+            db_addr = self.app_config.get_listen_addr("database")
+            host, port = db_addr.split(":")
+            self.DB_SERVER = host
+            self.DB_PORT = int(port)
         except Exception:
-            # Fallback will be used if DistributedConfig package is missing or errors occur
             pass
 
-    def _populate_from_raw(self, raw: dict):
-        """Map the Go-backed JSON structure to the expected Python attributes."""
-        capabilities = raw.get("capabilities", {})
+        # Fetch extra DB fields from the capability dictionary
+        caps = self.app_config.data.get("capabilities", {})
+        db_cap = caps.get("database", {})
+        self.DB_MAIN = db_cap.get("db_name", self.DB_MAIN)
+        self.DB_NAME = self.DB_MAIN
+        self.DB_USER = db_cap.get("user", self.DB_USER)
+        self.DB_PASSWORD = db_cap.get("password", self.DB_PASSWORD)
+
+        # 2. Resolve Filesystem & Backtest from Local block
+        local = self.app_config.data.get("local", {})
         
-        # Database
-        db = capabilities.get("database", {})
-        self.DB_SERVER   = db.get("ip", self.DB_SERVER)
-        self.DB_MAIN     = db.get("db_name", self.DB_MAIN)
-        self.DB_NAME     = self.DB_MAIN
-        self.DB_USER     = db.get("user", self.DB_USER)
-        self.DB_PASSWORD = db.get("password", self.DB_PASSWORD)
-        self.DB_PORT     = int(db.get("port", self.DB_PORT))
+        fs = local.get("file_system", {})
+        self.FS_TEMP = fs.get("temp_path", self.FS_TEMP)
         
-        # Filesystem
-        fs = capabilities.get("file_system", {})
-        self.FS_TEMP     = fs.get("temp_path", self.FS_TEMP)
-        
-        # Re-build parser for compatibility
+        bt = local.get("backtest", {})
+        if bt:
+            self.parser["BACKTEST"] = {
+                "ENGINE_STORAGE_URI": bt.get("engine_storage_uri", self.parser["BACKTEST"]["ENGINE_STORAGE_URI"]),
+                "CASH": str(bt.get("cash", self.parser["BACKTEST"]["CASH"])),
+                "COMISSION": str(bt.get("comission", self.parser["BACKTEST"]["COMISSION"])),
+                "EXCLUSIVE_ORDERS": str(bt.get("exclusive_orders", self.parser["BACKTEST"]["EXCLUSIVE_ORDERS"])).lower(),
+            }
+
+        # Sync back to compatibility parser
         self.parser["DATABASE"] = {
             "host": self.DB_SERVER,
             "name": self.DB_MAIN,
@@ -85,13 +104,3 @@ class DistributedConfig(IConfig):
         self.parser["FILESYSTEM"] = {
             "temp_path": self.FS_TEMP,
         }
-        
-        # Backtest (Custom section from config_test.yaml)
-        bt = raw.get("backtest", {})
-        if bt:
-            self.parser["BACKTEST"] = {
-                "ENGINE_STORAGE_URI": bt.get("engine_storage_uri", self.parser["BACKTEST"]["ENGINE_STORAGE_URI"]),
-                "CASH": bt.get("cash", self.parser["BACKTEST"]["CASH"]),
-                "COMISSION": bt.get("comission", self.parser["BACKTEST"]["COMISSION"]),
-                "EXCLUSIVE_ORDERS": bt.get("exclusive_orders", self.parser["BACKTEST"]["EXCLUSIVE_ORDERS"]),
-            }

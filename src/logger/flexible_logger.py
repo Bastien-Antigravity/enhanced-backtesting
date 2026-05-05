@@ -8,139 +8,110 @@ Exposes specialized log levels like TRADE, SCHEDULE, and REPORT.
 """
 
 import traceback
-
-from sys.stderr import write as stderrWrite
-from flexible_logger import FlexibleLogger as _FlexibleLogger
-
-
+from unilog import UniLog, LogLevel
 
 class Logger:
     """
-    Native project logger implementation.
-    Wraps the FlexibleLogger library and provides all project-specific log levels.
+    Standardized project logger implementation.
+    Wraps the UniLog (Universal Logger) library and provides all project-specific log levels.
     """
 
-    def __init__(self, name: str, profile: str = "minimal",
+    def __init__(self, name: str, profile: str = "standard",
                  config_profile: str = "standalone"):
 
         self.name = name
-        self._fl = None
+        self._unilog = None
 
-        self._fl = _FlexibleLogger(
-            name=name,
-            profile=profile,
-            config_profile=config_profile,
-        )
-
-
-    # ------------------------------------------------------------------
-    # Core log method
-    # ------------------------------------------------------------------
-    def _log(self, level: int, message: str):
-        if self._fl is not None:
-            self._fl.log(level, message)
-        else:
-            # Emergency fallback when library is missing
-           stderrWrite(f"[{self.name}] [LV:{level}]: {message}\n")
+        try:
+            self._unilog = UniLog(
+                app_name=name,
+                config_profile=config_profile,
+                logger_profile=profile,
+                log_level="info"
+            )
+        except Exception as e:
+            print(f"UniLog initialization failure: {e}. Falling back to standard output.")
 
     # ------------------------------------------------------------------
     # Public API (ILogger Implementation)
     # ------------------------------------------------------------------
     def debug(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.DEBUG if _FLEXIBLE_AVAILABLE else 1, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.debug(str(msg))
+        else: print(f"DEBUG: {msg}")
 
     def stream(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.STREAM if _FLEXIBLE_AVAILABLE else 2, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog._log(LogLevel.STREAM, str(msg))
+        else: print(f"STREAM: {msg}")
 
     def info(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.INFO if _FLEXIBLE_AVAILABLE else 3, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.info(str(msg))
+        else: print(f"INFO: {msg}")
 
     def logon(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.LOGON if _FLEXIBLE_AVAILABLE else 4, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.logon(str(msg))
+        else: print(f"LOGON: {msg}")
 
     def logout(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.LOGOUT if _FLEXIBLE_AVAILABLE else 5, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.logout(str(msg))
+        else: print(f"LOGOUT: {msg}")
 
     def trade(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.TRADE if _FLEXIBLE_AVAILABLE else 6, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.trade(str(msg))
+        else: print(f"TRADE: {msg}")
 
     def schedule(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.SCHEDULE if _FLEXIBLE_AVAILABLE else 7, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.schedule(str(msg))
+        else: print(f"SCHEDULE: {msg}")
 
     def report(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.REPORT if _FLEXIBLE_AVAILABLE else 8, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.report(str(msg))
+        else: print(f"REPORT: {msg}")
 
     def warning(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.WARNING if _FLEXIBLE_AVAILABLE else 9, str(msg))
+        if self._unilog: self._unilog.warning(str(msg))
+        else: print(f"WARNING: {msg}")
 
-    #-----------------------------------------------------------------------------------------------
-
-    # alias
     warn = warning
-
-    #-----------------------------------------------------------------------------------------------
 
     def error(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.ERROR if _FLEXIBLE_AVAILABLE else 10, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.error(str(msg))
+        else: print(f"ERROR: {msg}")
 
     def critical(self, msg, *args, **kwargs):
         if args: msg = msg % args
-        self._log(_FlexibleLogger.CRITICAL if _FLEXIBLE_AVAILABLE else 11, str(msg))
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog: self._unilog.critical(str(msg))
+        else: print(f"CRITICAL: {msg}")
 
     def exception(self, msg, *args, **kwargs):
         """Log ERROR and append current exception info."""
         exc_text = traceback.format_exc()
         if args: msg = msg % args
         full_msg = f"{msg}\n{exc_text}"
-        self._log(_FlexibleLogger.ERROR if _FLEXIBLE_AVAILABLE else 10, full_msg)
+        if self._unilog: self._unilog.error(full_msg)
+        else: print(f"EXCEPTION: {full_msg}")
 
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
     def close(self):
         """Release the underlying Go logger handle."""
-        if self._fl is not None:
-            self._fl.close()
-            self._fl = None
-
-    #-----------------------------------------------------------------------------------------------
+        if self._unilog is not None:
+            self._unilog.close()
+            self._unilog = None
 
     def __del__(self):
         self.close()
 
-    #-----------------------------------------------------------------------------------------------
-    # Repr
-    # ------------------------------------------------------------------
     def __repr__(self):
-        backend = "FlexibleLogger" if self._fl is not None else "stderr"
+        backend = "UniLog" if self._unilog is not None else "stdout"
         return f"<Logger name={self.name!r} backend={backend}>"

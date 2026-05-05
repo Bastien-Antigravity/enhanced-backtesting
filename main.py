@@ -1,6 +1,12 @@
 #!/usr/bin/env python
 # coding:utf-8
 
+import sys
+import os
+
+# Add sibling directories to sys.path for local library discovery
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "microservice-toolbox", "python")))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "universal-logger", "python")))
 
 from src.config import DistributedConfig
 from src.logger import Logger
@@ -12,32 +18,36 @@ from src.backtest_engine import BacktestEngine
 from src.visualizers.html_visualizer import ResultsVisualizer
 from src.strategies.ema_cross import EmaCross
 
-config = None
-logger = None
 #================================================================
 if __name__ == "__main__":
     from argparse import ArgumentParser as argparseArgumentParser
 
     parser = argparseArgumentParser()
-    parser.add_argument("--name", default="ArcticDBStorage")
-    parser.add_argument("--host", default="localhost")
-    parser.add_argument("--port", default="8000")
-    parser.add_argument("--conf", default="config.json")
+    parser.add_argument("--profile", default="standalone", help="Configuration profile")
+    parser.add_argument("--name", default="EnhancedBacktesting")
     parser.add_argument("--log_level", default="INFO")
     args = parser.parse_args()
-    
-    # initialize config and logger
-    config = DistributedConfig(profile="test")
 
+    # 1. Initialize Standardized Config (Toolbox-backed)
+    config = DistributedConfig(profile=args.profile)
+
+    # 2. Initialize Standardized Logger (UniLog-backed)
     logger = Logger(
-        name="enhanced-backtesting",
-        profile="minimal",
-        config_profile="standalone"
+        name=args.name,
+        profile="standard",
+        config_profile=args.profile
     )
 
-    # Initialize components
+    # Inject logger back into config if needed for internal toolbox logs
+    if config.app_config:
+        config.app_config.set_logger(logger)
 
+    logger.info(f"Enhanced Backtesting starting with profile: {args.profile}")
+
+    # 3. Initialize components
+    # The URI is now resolved via the 'local:' block in standalone.yaml
     arctic_connection_string = "lmdb://{0}".format(config.parser["BACKTEST"]["ENGINE_STORAGE_URI"])
+
     store_engine = BacktestStorage(config=config, logger=logger, arctic_connection_string=arctic_connection_string)
     loader = YahooStockLoader(config=config, logger=logger, store_engine=store_engine)
     ta_calculator = TALibCalculator(config=config, logger=logger)
@@ -53,7 +63,7 @@ if __name__ == "__main__":
     # calculate TaLib indicators
     df = ta_calculator.calculate_indicators(df=df, ticker=ticker)
 
-    # Detect regimes (NEW)
+    # Detect regimes
     from src.calculators.regime_detector import RegimeDetector
     regime_detector = RegimeDetector(config=config, logger=logger)
     df = regime_detector.detect_regimes(
@@ -73,3 +83,6 @@ if __name__ == "__main__":
 
     # Visualize results
     html_report = visualizer.create_report(ticker=ticker, backtest=bt, stats=stats, trades=stats._trades)
+
+    logger.info("Backtest sequence completed successfully.")
+    logger.close()
