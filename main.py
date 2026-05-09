@@ -20,29 +20,23 @@ from src.strategies.ema_cross import EmaCross
 
 #================================================================
 if __name__ == "__main__":
-    from argparse import ArgumentParser as argparseArgumentParser
-
-    parser = argparseArgumentParser()
-    parser.add_argument("--profile", default="standalone", help="Configuration profile")
-    parser.add_argument("--name", default="EnhancedBacktesting")
-    parser.add_argument("--log_level", default="INFO")
-    args = parser.parse_args()
-
     # 1. Initialize Standardized Config (Toolbox-backed)
-    config = DistributedConfig(profile=args.profile)
+    # Automatically handles --profile, --host, --port, etc.
+    config = DistributedConfig(profile="standalone")
 
     # 2. Initialize Standardized Logger (UniLog-backed)
+    # Automatically handles --name and --log_level from CLI
     logger = Logger(
-        name=args.name,
+        name="EnhancedBacktesting",
         profile="standard",
-        config_profile=args.profile
+        config_profile=config.app_config.get_profile()
     )
 
     # Inject logger back into config if needed for internal toolbox logs
     if config.app_config:
         config.app_config.set_logger(logger)
 
-    logger.info(f"Enhanced Backtesting starting with profile: {args.profile}")
+    logger.info(f"Enhanced Backtesting starting with profile: {config.app_config.get_profile()}")
 
     # 3. Initialize components
     # The URI is now resolved via the 'local:' block in standalone.yaml
