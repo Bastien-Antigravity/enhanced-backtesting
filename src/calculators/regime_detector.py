@@ -1,7 +1,23 @@
 #!/usr/bin/env python
 # coding:utf-8
+"""
+ESSENTIAL PROCESS:
+    Advanced Market Regime Detection System. Categorizes market states 
+    into actionable clusters (Bullish/Bearish/Neutral) using statistical multi-pillar analysis.
+
+DATA FLOW:
+    1. Receives OHLCV price series.
+    2. Calculates independent Pillars (Trend, Volatility, Stationarity).
+    3. Merges pillar scores into a Composite Market State.
+    4. Provides confidence metrics and transition probabilities.
+
+KEY PARAMETERS:
+    - TIMEFRAME_MULTIPLIERS: Adjusts lookback sensitivity for different intervals.
+    - REGIME_PARAMETERS: Dynamic thresholds loaded from JSON or Database.
+"""
 
 from typing import Optional, Dict, Any, List, Tuple
+
 from os.path import join as osPathJoin, exists as osPathExists, dirname as osPathDirname
 from os import listdir as osListdir
 from json import load as jsonLoad, loads as jsonLoads, dumps as jsonDumps
@@ -187,15 +203,11 @@ class RegimeDetector:
     }
 
     #-----------------------------------------------------------------------------------------------
+    # -----------------------------------------------------------------------------------------------
     def __init__(self, config: object, logger: object, name: Optional[str] = None):
         """
         Initialize the RegimeDetector.
-        
-        Args:
-            config: Configuration dictionary with regime detection parameters
-            logger: Logger instance for logging operations and errors
         """
-
         self.config = config
         self.logger = logger
         if not name is None: self.Name = name
@@ -208,6 +220,9 @@ class RegimeDetector:
         self.REGIME_PARAMETERS = self._load_parameters()
         
         self.logger.info("{0} : regime detector initialization done...".format(self.Name))
+
+    # -----------------------------------------------------------------------------------------------
+
 
 
     #-----------------------------------------------------------------------------------------------
@@ -654,11 +669,15 @@ class RegimeDetector:
 
             # Check if we have enough data
             if len(df) <= total_warmup_periods:
-                err = "{0} : insufficient data for volatility regimes. Need {1} points, have {2}".format(
-                    self.Name, total_warmup_periods + 1, len(df))
-                self.logger.critical("{0} : error while trying to calculate volatility regime : {1}".format(self.Name, err))
-                self.logger.critical("{0} : critical error, exiting...".format(self.Name))
-                exit(1)
+                err = "insufficient data: Need {0} points, have {1}".format(total_warmup_periods + 1, len(df))
+                self.logger.warning("{0} : error while trying to calculate volatility regime : {1}".format(self.Name, err))
+                # Add default columns to prevent downstream crashes
+                df['volatility_regime'] = 'ranging_neutral'
+                df['volatility_regime_confidence'] = 0.5
+                return df
+
+
+
             
             # Current volatility
             current_volatility = df["Close"].rolling(lookback).std()

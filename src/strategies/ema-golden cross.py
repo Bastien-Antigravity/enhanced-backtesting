@@ -7,7 +7,9 @@ ticker = "TKO"
 
 from common.Helpers.helpers import init_logger
 name = "ema-golden"
-config, logger = init_logger(name=name, config_path="C://Users//Ruzava//Desktop//articDB//arcticDB.cfg")
+import os
+config_path = os.getenv("ARCTIC_CONFIG_PATH", "config/arcticDB.cfg")
+config, logger = init_logger(name=name, config_path=config_path)
 
 # Fetch historical stock data
 from src.data_loader import DataLoader

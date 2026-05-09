@@ -1,0 +1,282 @@
+<!-- Backtest Report Template -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Backtest Report : {{ticker}} - {{strategy_name}}</title>
+    
+    <!-- Bootstrap 4.3.1 -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    
+    <!-- TradingView Lightweight Charts -->
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+
+    <style>
+        :root {
+            --bg-light: #f8f9fa;
+            --sidebar-bg: #ffffff;
+            --primary-accent: #11998e;
+            --secondary-accent: #38ef7d;
+            --positive: #27ae60;
+            --negative: #e74c3c;
+        }
+
+        body {
+            background-color: var(--bg-light);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--secondary-accent) 0%, var(--primary-accent) 100%);
+            color: white;
+            padding: 2rem;
+            border-radius: 0 0 15px 15px;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .card {
+            border: none;
+            border-radius: 10px;
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        .metric-card {
+            text-align: center;
+            padding: 1rem;
+            border-left: 4px solid var(--primary-accent);
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .positive { color: var(--positive); }
+        .negative { color: var(--negative); }
+
+        #chart-container {
+            height: 500px;
+            width: 100%;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .nav-tabs .nav-link.active {
+            color: var(--primary-accent);
+            font-weight: bold;
+            border-bottom: 3px solid var(--primary-accent);
+        }
+
+        .table-responsive {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .sticky-top {
+            top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <header class="text-center">
+        <h1>Backtest Report: {{ticker}}</h1>
+        <p class="lead">Strategy: <strong>{{strategy_name}}</strong></p>
+        <div class="report-meta">Generated on: {{gen_date}}</div>
+    </header>
+
+    <div class="row px-3">
+        <!-- Sidebar: Stats Overview -->
+        <div class="col-lg-3">
+            <div class="sticky-top">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-white font-weight-bold">
+                        <i class="fa fa-bar-chart mr-2"></i>Key Performance
+                    </div>
+                    <div class="card-body p-0">
+                        {{stats_html}}
+                    </div>
+                </div>
+
+                <div class="card shadow-sm mb-4">
+                    <div class="card-header bg-white font-weight-bold">
+                        <i class="fa fa-cog mr-2"></i>Parameters
+                    </div>
+                    <div class="card-body">
+                        {{params_html}}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content: Chart and Tables -->
+        <div class="col-lg-9">
+            <!-- Chart Card -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span class="font-weight-bold"><i class="fa fa-line-chart mr-2"></i>Price & Indicators</span>
+                    <div class="btn-group btn-group-sm">
+                        <button id="nav-lock-btn" class="btn btn-outline-primary" onclick="toggleChartLock()">
+                            <i class="fa fa-unlock"></i> <span class="btn-text">Unlocked</span>
+                        </button>
+                        <button class="btn btn-outline-secondary active">Candles</button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="chart-container"></div>
+                </div>
+            </div>
+
+            <!-- Tabs for Trades and Analytics -->
+            <ul class="nav nav-tabs mb-3" id="reportTabs" role="tablist">
+                <li class="nav-item">
+                    <a class="nav-link active" id="trades-tab" data-toggle="tab" href="#trades" role="tab">Trades History</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="analytics-tab" data-toggle="tab" href="#analytics" role="tab">Detailed Analytics</a>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="reportTabsContent">
+                <div class="tab-pane fade show active" id="trades" role="tabpanel">
+                    <div class="card shadow-sm">
+                        <div class="card-body p-0">
+                            {{trades_html}}
+                        </div>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="analytics" role="tabpanel">
+                    {{analytics_html}}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer class="text-center py-4 text-muted">
+    <small>Bastien-Antigravity Backtesting Engine &bull; Lightweight Charts v4.1</small>
+</footer>
+
+<!-- Chart Logic -->
+<script>
+    const chartData = {{chart_json}};
+    
+    let chartInstance = null;
+    let isLocked = false;
+
+    function toggleChartLock() {
+        if (!chartInstance) return;
+        
+        isLocked = !isLocked;
+        const btn = document.getElementById('nav-lock-btn');
+        const text = btn.querySelector('.btn-text');
+        const icon = btn.querySelector('i');
+
+        if (isLocked) {
+            // Lock Scaling (Zooming) but keep Panning (Scrolling)
+            chartInstance.applyOptions({
+                handleScale: false, // Disables all scaling (mouse wheel, axis drag)
+            });
+            // Also lock price auto-scale to keep current zoom fixed
+            chartInstance.priceScale().applyOptions({
+                autoScale: false
+            });
+            
+            btn.classList.replace('btn-outline-primary', 'btn-primary');
+            text.textContent = 'Locked';
+            icon.className = 'fa fa-lock';
+        } else {
+            // Unlock Scaling
+            chartInstance.applyOptions({
+                handleScale: {
+                    mouseWheel: true,
+                    pinch: true,
+                    axisPressedMouseMove: true,
+                }
+            });
+            // Re-enable price auto-scale
+            chartInstance.priceScale().applyOptions({
+                autoScale: true
+            });
+
+            btn.classList.replace('btn-primary', 'btn-outline-primary');
+            text.textContent = 'Unlocked';
+            icon.className = 'fa fa-unlock';
+        }
+    }
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        const container = document.getElementById('chart-container');
+        chartInstance = LightweightCharts.createChart(container, {
+            layout: {
+                backgroundColor: '#ffffff',
+                textColor: '#333',
+            },
+            grid: {
+                vertLines: { color: '#f0f3fa' },
+                horzLines: { color: '#f0f3fa' },
+            },
+            crosshair: {
+                mode: LightweightCharts.CrosshairMode.Normal,
+            },
+            rightPriceScale: {
+                borderColor: 'rgba(197, 203, 206, 0.8)',
+            },
+            timeScale: {
+                borderColor: 'rgba(197, 203, 206, 0.8)',
+                timeVisible: true,
+                secondsVisible: false,
+            },
+        });
+
+        // Add OHLC Series
+        const candleSeries = chart.addCandlestickSeries({
+            upColor: '#26a69a', downColor: '#ef5350', 
+            borderVisible: false,
+            wickUpColor: '#26a69a', wickDownColor: '#ef5350',
+        });
+        candleSeries.setData(chartData.ohlcv);
+
+        // Add Markers (Trades)
+        if (chartData.markers) {
+            candleSeries.setMarkers(chartData.markers);
+        }
+
+        // Add Indicators
+        if (chartData.indicators) {
+            chartData.indicators.forEach(ind => {
+                const lineSeries = chart.addLineSeries({
+                    color: ind.color || '#2962FF',
+                    lineWidth: 2,
+                    title: ind.name,
+                });
+                lineSeries.setData(ind.data);
+            });
+        }
+
+        // Responsive resize
+        new ResizeObserver(entries => {
+            if (entries.length === 0 || !entries[0].contentRect) return;
+            const { width, height } = entries[0].contentRect;
+            chart.applyOptions({ width, height });
+        }).observe(container);
+    });
+</script>
+
+<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
+
+</body>
+</html>

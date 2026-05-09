@@ -487,9 +487,12 @@ if __name__ == "__main__":
     
     # Example usage with proper error handling
     try:
-        config, logger = get_config_logger(config="C:\\Users\\Ruzava\\Desktop\\backtest\\backtest.cfg")
+        import os
+        config_path = os.getenv("BACKTEST_CONFIG_PATH", "config/backtest.cfg")
+        config, logger = get_config_logger(config=config_path)
         
         print("{0} started".format(PostgresStorage.Name))
+
 
         # Create PostgresStorage instance
         postgres_storage = PostgresStorage(config=config, logger=logger)

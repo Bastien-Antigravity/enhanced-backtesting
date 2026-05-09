@@ -62,13 +62,14 @@ class BacktestStorage(ArcticDBStorage, PostgresStorage, PickleStorage):
         password = "password"  # Fixed variable reference
 
         if not self.connect(host=host, port=port, database=database, username=username, password=password):
-            self.logger.critical("{0} : failed to connect to PostgreSQL database".format(self.Name))
-            exit(1)
-            
-        # create backtest tables if not exists 
-        if not self.create_backtest_tables():
-            self.logger.critical("{0} : failed to create backtest tables".format(self.Name))
-            exit(1)
+            self.logger.warning("{0} : failed to connect to PostgreSQL database. SQL features will be disabled.".format(self.Name))
+            self.use_sql = False
+        else:
+            self.use_sql = True
+            # create backtest tables if not exists 
+            if not self.create_backtest_tables():
+                self.logger.error("{0} : failed to create backtest tables".format(self.Name))
+
     
     #-----------------------------------------------------------------------------------------------
     def create_backtest_tables(self) -> bool:
@@ -819,7 +820,9 @@ if __name__ == "__main__":
     from sys import path;path.extend("..")
     from common.Helpers.helpers import init_logger
 
-    config, logger = init_logger(config_path="C:\\Users\\Ruzava\\Desktop\\backtest\\backtest.cfg")
+    import os
+    config_path = os.getenv("BACKTEST_CONFIG_PATH", "config/backtest.cfg")
+    config, logger = init_logger(config_path=config_path)
     
     # Example usage
     print("{0} started".format(BacktestStorage.Name))
