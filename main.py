@@ -38,6 +38,24 @@ if __name__ == "__main__":
 
     logger.info(f"Enhanced Backtesting starting with profile: {config.app_config.get_profile()}")
 
+    # 4. Start Standalone UI Server if requested
+    if config.app_config.profile == "standalone":
+        import threading
+        from http.server import SimpleHTTPRequestHandler, HTTPServer
+        
+        def start_ui():
+            # Find an available port or use a default one
+            port = 8085
+            try:
+                handler = SimpleHTTPRequestHandler
+                httpd = HTTPServer(("127.0.0.1", port), handler)
+                logger.info(f"UI Server started at http://127.0.0.1:{port} (serving {os.getcwd()})")
+                httpd.serve_forever()
+            except Exception as e:
+                logger.error(f"Failed to start UI Server: {e}")
+            
+        threading.Thread(target=start_ui, daemon=True).start()
+
     # 3. Initialize components
     # The URI is now resolved via the 'local:' block in standalone.yaml
     arctic_connection_string = "lmdb://{0}".format(config.parser["BACKTEST"]["ENGINE_STORAGE_URI"])
