@@ -6,7 +6,7 @@ import os
 
 # Add sibling directories to sys.path for local library discovery
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "microservice-toolbox", "python")))
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "universal-logger", "python")))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "universal-logger", "unilog", "python")))
 
 from src.config import DistributedConfig
 from src.logger import Logger
