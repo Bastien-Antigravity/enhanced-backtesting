@@ -1,7 +1,3 @@
-# Metadata
-- Version: 0.0.1
-- Classification: Level 1 Microservice
-
 ---
 microservice: enhanced-backtesting
 type: governance

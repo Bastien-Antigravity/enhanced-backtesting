@@ -1,7 +1,3 @@
-# Metadata
-- Version: 0.0.1
-- Classification: Level 1 Microservice
-
 # 🧬 Project DNA: enhanced-backtesting
 
 ## 🎯 High-Level Intent (BDD)
